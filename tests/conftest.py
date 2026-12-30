@@ -47,15 +47,15 @@ def chdir_tmp_when_marked(request: FixtureRequest, monkeypatch: pytest.MonkeyPat
 
 
 @pytest.fixture(autouse=True)
-def chdir_repo_when_marked(request: FixtureRequest, monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:
+def chdir_repo_when_marked(request: FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
     """Change to the cloned repository for tests marked with ``repo_path``.
 
     Args:
         request (FixtureRequest): Active pytest fixture request.
         monkeypatch (pytest.MonkeyPatch): Pytest monkeypatch fixture.
-        repo (Path): Cloned repository path.
     """
     if request.node.get_closest_marker("repo_path") is not None:
+        repo: Path = request.getfixturevalue("repo")
         monkeypatch.chdir(repo)
 
 
@@ -64,7 +64,6 @@ def chdir_repo_copy_when_marked(
     request: FixtureRequest,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    repo: Path,
 ) -> None:
     """Change to a fresh repository copy for tests marked with ``fresh_repo_path``.
 
@@ -72,8 +71,8 @@ def chdir_repo_copy_when_marked(
         request (FixtureRequest): Active pytest fixture request.
         monkeypatch (pytest.MonkeyPatch): Pytest monkeypatch fixture.
         tmp_path (Path): Temporary directory for the current test.
-        repo (Path): Cloned repository path to copy.
     """
     if request.node.get_closest_marker("fresh_repo_path") is not None:
+        repo: Path = request.getfixturevalue("repo")
         shutil.copytree(repo, tmp_path / repo.name)
         monkeypatch.chdir(tmp_path / repo.name)

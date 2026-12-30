@@ -44,6 +44,8 @@ Gitconductor can also store settings in a TOML file. By default, this is:
 
 The location can be changed via `GITCONDUCTOR_CONFIG` or the top-level `--cfg` CLI option.
 
+Cloned hierarchy state is saved in `.gitconductor.pkl`. New state files omit the GitLab API key and are ignored by Git. Commands that read state use the current `GITCONDUCTOR_GITLAB_API_KEY`, top-level `--gitlab-key`, or configured key when GitLab access is needed. Existing state files are migrated when opened; if one was committed or shared, remove it from Git history and rotate the exposed key.
+
 # Quick Start
 
 ```bash

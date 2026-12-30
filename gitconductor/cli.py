@@ -72,7 +72,7 @@ def viz(ctx: click.Context) -> None:
 @click.pass_context
 def tree(ctx: click.Context) -> None:
     """Visualise the hierarchy as a tree."""
-    group = misc.load_cfg(ctx.obj["state"])
+    group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
     visualise.tree(group)
 
 
@@ -81,7 +81,7 @@ def tree(ctx: click.Context) -> None:
 @click.option("--maxdepth", type=int, default=None, help="Maximum recursion depth to traverse for output.")
 def table(ctx: click.Context, maxdepth: int | None) -> None:
     """Visualise the hierarchy as a table."""
-    group = misc.load_cfg(ctx.obj["state"])
+    group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
     visualise.table(group, maxdepth=maxdepth)
 
 
@@ -103,7 +103,7 @@ def table(ctx: click.Context, maxdepth: int | None) -> None:
 @click.option("--maxdepth", type=int, default=None, help="Maximum recursion depth to traverse for output.")
 def access(ctx: click.Context, explicit: bool, maxdepth: int | None, matrix: bool = False) -> None:
     """Visualise access recursively."""
-    group = misc.load_cfg(ctx.obj["state"])
+    group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
 
     if matrix:
         visualise.access_matrix(group, maxdepth=maxdepth)
