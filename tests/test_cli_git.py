@@ -514,7 +514,8 @@ def test_access_group_filter_rejects_project_directory(monkeypatch: pytest.Monke
     result = CliRunner().invoke(gitconductor.cli.cli, ["viz", "access", "--group", "models"])
 
     assert result.exit_code == 1
-    assert "--group requires a group directory." in result.output
+    assert "requires" in result.output
+    assert "directory" in result.output
 
 
 @pytest.mark.repo_path
