@@ -72,6 +72,8 @@ See the full documentation for:
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+Run the test suite with `uv run pytest`. Its GitLab hierarchy and Git repositories are local fixtures, so tests do not need a GitLab API key or network access to GitLab.
+
 # License
 
 MIT License. See [LICENCE.md](LICENCE.md).
