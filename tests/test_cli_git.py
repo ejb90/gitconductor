@@ -59,6 +59,15 @@ def test_clone_resume() -> None:
 
 
 @pytest.mark.tmp_path
+def test_clone_recurse_submodules_option() -> None:
+    """Accept recursive submodule checkout through the clone CLI."""
+    result = CliRunner().invoke(gitconductor.cli.cli, ["clone", "--recurse-submodules", REMOTE])
+
+    assert result.exit_code == 0
+    assert Path("ejb90-group/.gitconductor.pkl").is_file()
+
+
+@pytest.mark.tmp_path
 def test_clone_flat() -> None:
     """Basic flat clone."""
     runner = CliRunner()

@@ -25,8 +25,15 @@ from .cli import cli
     default=False,
     help="Reuse existing matching repositories and clone only missing projects.",
 )
+@click.option(
+    "--recurse-submodules",
+    is_flag=True,
+    help="Initialize and update nested Git submodules in each cloned project.",
+)
 @click.pass_context
-def clone(ctx: click.Context, name: str, directory: pathlib.Path, flat: bool, resume: bool) -> None:
+def clone(
+    ctx: click.Context, name: str, directory: pathlib.Path, flat: bool, resume: bool, recurse_submodules: bool
+) -> None:
     """Clone GitLab group, subgroup, or project repositories recursively.
 
     Arguments:
@@ -35,6 +42,7 @@ def clone(ctx: click.Context, name: str, directory: pathlib.Path, flat: bool, re
         directory (pathlib.Path, None):     Directory in which to clone repositories.
         flat (bool):                        Flat directory structure?
         resume (bool):                      Resume into existing matching repositories?
+        recurse_submodules (bool):          Initialize nested Git submodules?
 
     Returns:
         None
@@ -52,7 +60,7 @@ def clone(ctx: click.Context, name: str, directory: pathlib.Path, flat: bool, re
         root=directory,
         cfg=ctx.obj["cfg"],
     )
-    group.recursive_command("clone", resume=resume)
+    group.recursive_command("clone", resume=resume, recurse_submodules=recurse_submodules)
 
 
 @cli.command()
