@@ -104,7 +104,44 @@ Push each project below the current hierarchy:
 
    gitconductor push
 
-Not Yet Implemented
--------------------
+Fetch
+-----
 
-``pull`` is planned but not currently implemented.
+Fetch ``origin`` in each project without changing working trees:
+
+.. code-block:: bash
+
+   gitconductor fetch
+
+Pull
+----
+
+Fast-forward each project's current branch from its configured upstream. A
+repository with conflicting local changes, a diverged branch, or no upstream is
+reported as failed without overwriting local work. Other projects still run;
+the command exits with an error if any pull fails:
+
+.. code-block:: bash
+
+   gitconductor pull
+
+Diff
+----
+
+Show unstaged changes, or use ``--cached`` for staged changes. Untracked files
+are not included:
+
+.. code-block:: bash
+
+   gitconductor diff
+   gitconductor diff --cached
+
+Log
+---
+
+Show the five most recent commits per project by default. Use ``-n`` to set a
+different limit:
+
+.. code-block:: bash
+
+   gitconductor log -n 10

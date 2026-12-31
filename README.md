@@ -15,7 +15,7 @@ Full documentation: [gitconductor.readthedocs.io](https://gitconductor.readthedo
 # Features
 
 * Recursive group traversal across nested GitLab groups
-* Git operations across many projects, such as clone, branch, checkout, add, commit, status, and push
+* Git operations across many projects, such as clone, branch, checkout, add, commit, status, push, pull, fetch, diff, and log
 * Hierarchy and access visualisation with Rich tables and trees
 * Recursive GitLab user memberships and group invitations
 * Python package helpers for requirements, installation, and wheel building
@@ -65,6 +65,7 @@ For GitLab instances with LDAP, `gitconductor access-add --ldap-group UNIX_GROUP
 Run commands from a subgroup or project directory to narrow the recursive scope.
 Use `gitconductor clone --resume <url>` to reuse an existing matching hierarchy.
 Add `--recurse-submodules` when cloning or resuming to initialize nested Git submodules in each project.
+Use `gitconductor fetch` to update remote refs, `gitconductor pull` to fast-forward tracked branches, `gitconductor diff --cached` to inspect staged changes, and `gitconductor log -n 10` to show recent commits.
 
 # Documentation
 
