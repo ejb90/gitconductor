@@ -200,3 +200,55 @@ def push(ctx: click.Context) -> None:
     [output.TABLE.add_column(c) for c in ["Repository", "Branch", "Remote"]]
     group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
     group.recursive_command("push")
+
+
+@cli.command()
+@click.pass_context
+def fetch(ctx: click.Context) -> None:
+    """Fetch origin for each project in the selected hierarchy."""
+    [output.TABLE.add_column(c) for c in ["Repository", "Remote", "Result"]]
+    group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
+    group.recursive_command("fetch")
+
+
+@cli.command()
+@click.pass_context
+def pull(ctx: click.Context) -> None:
+    """Fast-forward each project from its configured upstream branch."""
+    [output.TABLE.add_column(c) for c in ["Repository", "Branch", "Result"]]
+    group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
+    results = group.recursive_command("pull")
+    failures = results if isinstance(results, list) else [results]
+    failed_projects = [name for name in failures if name]
+    if failed_projects:
+        raise click.ClickException(f"Pull failed for: {', '.join(failed_projects)}")
+
+
+@cli.command()
+@click.option("--cached", is_flag=True, help="Show staged changes instead of unstaged changes.")
+@click.pass_context
+def diff(ctx: click.Context, cached: bool) -> None:
+    """Show staged or unstaged diffs for each project in the selected hierarchy.
+
+    Args:
+        ctx (click.Context): Top level CLI flags.
+        cached (bool): Show staged changes when true.
+    """
+    [output.TABLE.add_column(c) for c in ["Repository", "Diff"]]
+    group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
+    group.recursive_command("diff", cached=cached)
+
+
+@cli.command()
+@click.option("-n", "--max-count", type=click.IntRange(min=1), default=5, show_default=True)
+@click.pass_context
+def log(ctx: click.Context, max_count: int) -> None:
+    """Show recent commits for each project in the selected hierarchy.
+
+    Args:
+        ctx (click.Context): Top level CLI flags.
+        max_count (int): Maximum commits to show per project.
+    """
+    [output.TABLE.add_column(c) for c in ["Repository", "Recent commits"]]
+    group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
+    group.recursive_command("log", max_count=max_count)

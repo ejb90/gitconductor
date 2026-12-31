@@ -8,9 +8,9 @@
     * [] restore   - Restore working tree files
     * [] rm        - Remove files from the working tree and from the index
     * [] bisect    - Use binary search to find the commit that introduced a bug
-    * [] diff      - Show changes between commits, commit and working tree, etc
+    * [x] diff      - Show staged or unstaged changes
     * [] grep      - Print lines matching a pattern
-    * [] log       - Show commit logs
+    * [x] log       - Show commit logs
     * [] show      - Show various types of objects
     * [x] status    - Show the working tree status
     * [x] branch   - List, create, or delete branches                                        
@@ -20,8 +20,8 @@
     * [] reset     - Reset current HEAD to the specified state
     * [] switch    - Switch branches
     * [] tag       - Create, list, delete or verify a tag object signed with GPG
-    * [] fetch     - Download objects and refs from another repository
-    * [] pull      - Fetch from and integrate with another repository or a local branch
+    * [x] fetch     - Download objects and refs from another repository
+    * [x] pull      - Fast-forward tracked branches
     * [x] push      - Update remote refs along with associated objects
     * [x] checkout - Checkout a branch                                                       
 
@@ -50,9 +50,9 @@ List of git commands, see `git --help`:
 * restore   Restore working tree files
 * rm        Remove files from the working tree and from the index
 * bisect    Use binary search to find the commit that introduced a bug
-* diff      Show changes between commits, commit and working tree, etc
+* diff      Show staged or unstaged changes                                       DONE
 * grep      Print lines matching a pattern
-* log       Show commit logs
+* log       Show commit logs                                                       DONE
 * show      Show various types of objects
 * status    Show the working tree status                                            DONE
 * branch    List, create, or delete branches                                        DONE
@@ -62,8 +62,8 @@ List of git commands, see `git --help`:
 * reset     Reset current HEAD to the specified state
 * switch    Switch branches
 * tag       Create, list, delete or verify a tag object signed with GPG
-* fetch     Download objects and refs from another repository
-* pull      Fetch from and integrate with another repository or a local branch
+* fetch     Download objects and refs from another repository                     DONE
+* pull      Fast-forward tracked branches                                          DONE
 * push      Update remote refs along with associated objects                        DONE
 
 See:

@@ -17,6 +17,7 @@ import git
 import gitlab
 import rich
 import rich.console
+import rich.text
 import tomllib
 from pydantic import BaseModel, Field
 
@@ -426,7 +427,7 @@ class GitlabGroup(GitlabInstance):
             count += subgroup.count
         return count
 
-    def recursive_command(self, command: str, **kwargs: dict) -> None:
+    def recursive_command(self, command: str, **kwargs: dict) -> list[str | None]:
         """Recursively walk down group tree, finding projects and executing commands.
 
         Arguments:
@@ -692,18 +693,23 @@ class GitlabProject(GitlabInstance):
         else:
             raise Exception(f'Cannot determine Python package name for project "{self.name}".')
 
-    def recursive_command(self, command: str, **kwargs: dict) -> None:
-        """Trick to execute a command recursively on a project to keep code the same elsewhere.
+    def recursive_command(self, command: str, **kwargs: dict) -> str | None:
+        """Execute a command and display its rows from a project directory.
 
-        Arguments:
-            command (str):      Command to execute.
-            kwargs (*):         Keyword args to each recursive command.
+        Args:
+            command (str): Command to execute.
+            **kwargs (dict): Keyword arguments for the command.
 
         Returns:
-            list:               List of returns from each command execution.
+            str | None: Command result.
         """
         if hasattr(self, command):
-            return getattr(self, command)(**kwargs)
+            self.rows = []
+            result = getattr(self, command)(**kwargs)
+            for row in self.rows:
+                output.TABLE.add_row(*row)
+            output.LIVE.update(rich.console.Group(output.TABLE), refresh=True)
+            return result
         else:
             raise Exception(f'Command "{command}" not recognised.')
 
@@ -885,6 +891,45 @@ class GitlabProject(GitlabInstance):
         self.rows.append(
             [self.name, self.git.git.rev_parse("--abbrev-ref", "HEAD"), self.git.remote(name="origin").url]
         )
+
+    def fetch(self) -> None:
+        """Fetch origin without changing the working tree."""
+        remote = self.git.remote(name="origin")
+        remote.fetch()
+        self.rows.append([self.fullname, remote.url, "Fetched"])
+
+    def pull(self) -> str | None:
+        """Fast-forward the current branch and report a failure without stopping traversal.
+
+        Returns:
+            str | None: Project name if its pull failed, otherwise None.
+        """
+        branch = self.git.git.rev_parse("--abbrev-ref", "HEAD")
+        try:
+            result = self.git.git.pull("--ff-only")
+        except git.GitCommandError as exc:
+            self.rows.append([self.fullname, branch, f"Failed: {exc}"])
+            return self.fullname
+        self.rows.append([self.fullname, branch, result])
+        return None
+
+    def diff(self, cached: bool = False) -> None:
+        """Show staged or unstaged changes in this repository.
+
+        Args:
+            cached (bool): Show staged changes when true.
+        """
+        changes = self.git.git.diff("--cached") if cached else self.git.git.diff()
+        self.rows.append([self.fullname, rich.text.Text(changes or "No changes")])
+
+    def log(self, max_count: int = 5) -> None:
+        """Show recent commits in this repository.
+
+        Args:
+            max_count (int): Maximum commits to show.
+        """
+        commits = self.git.git.log(f"--max-count={max_count}", "--format=%h %s")
+        self.rows.append([self.fullname, rich.text.Text(commits)])
 
     def pyinstall(self, pm: str = "uv pip", editable: bool = False, index: str | None = None) -> None:
         """Install Python package.
