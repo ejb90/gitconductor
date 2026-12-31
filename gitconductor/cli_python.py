@@ -32,7 +32,7 @@ def py_requirements(ctx: click.Context, fname: pathlib.Path | None, pyproject: b
     Returns:
         None
     """
-    group = misc.load_cfg(ctx.obj["state"])
+    group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
     [output.TABLE.add_column(c) for c in ["Name", " Path", "Package Name"]]
     reqs = group.recursive_command("pyreqs")
 
@@ -81,7 +81,7 @@ def py_installer(ctx: click.Context, editable: bool, index: str | None, package_
     Returns:
         None
     """
-    group = misc.load_cfg(ctx.obj["state"])
+    group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
 
     [output.TABLE.add_column(c) for c in ["Name", "Path"]]
     group.recursive_command("pyinstall", pm=package_manager, editable=editable, index=index)
@@ -98,7 +98,7 @@ def py_wheel(ctx: click.Context) -> None:
     Returns:
         None
     """
-    group = misc.load_cfg(ctx.obj["state"])
+    group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
 
     [output.TABLE.add_column(c) for c in ["Name", "Path"]]
     group.recursive_command("pywheel")

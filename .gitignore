@@ -217,7 +217,9 @@ __marimo__/
 
 # Local
 .gitconductor
+.gitconductor.pkl
+.gitconductor.pkl.*
 
 # OS-generated files
 .DS_Store
-Thumbs.db  
+Thumbs.db

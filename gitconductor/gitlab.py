@@ -8,8 +8,10 @@ import pickle
 import re
 import shlex
 import subprocess
+import tempfile
 import typing
 import urllib.parse
+from types import SimpleNamespace
 
 import git
 import gitlab
@@ -21,6 +23,7 @@ from pydantic import BaseModel, Field
 from gitconductor import output, settings
 
 GROUP_FNAME = pathlib.Path(".gitconductor.pkl")
+STATE_VERSION = 1
 SCP_URL_PATTERN = re.compile(r"^(?:(?P<user>[^@/:]+)@)?(?P<host>[^:/]+):(?P<path>.+)$")
 
 
@@ -117,10 +120,13 @@ class GitlabGroup(GitlabInstance):
     projects: list[str] = Field(default_factory=list)
     subgroups: list[str] = Field(default_factory=list)
     subgroup: bool = False
+    restored: bool = Field(default=False, exclude=True)
     cfg: settings.Settings | None = None
 
     def model_post_init(self, __context: str | None = None) -> None:
         """Post-init function calls."""
+        if self.restored:
+            return
         kwargs = self.cfg.gitlab if self.cfg else {}
         if self.server is None:
             if not self.source:
@@ -271,10 +277,105 @@ class GitlabGroup(GitlabInstance):
         self.dump()
         return returns
 
-    def dump(self) -> None:
-        """Dump to file."""
-        with open(self.toplevel_dir / GROUP_FNAME, "wb") as fobj:
-            pickle.dump(self, fobj)
+    def dump(self, path: pathlib.Path | None = None) -> None:
+        """Save hierarchy metadata without credentials or live API objects.
+
+        Args:
+            path (pathlib.Path | None): State file to replace; defaults to the clone root.
+        """
+        path = path or self.toplevel_dir / GROUP_FNAME
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f"{path.name}.", delete=False) as fobj:
+                temporary = pathlib.Path(fobj.name)
+                pickle.dump({"version": STATE_VERSION, "api_url": self.server.url, "group": group_state(self)}, fobj)
+                fobj.flush()
+            os.replace(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+
+
+def group_state(group: GitlabGroup) -> dict:
+    """Extract safe metadata from a group and its descendants.
+
+    Args:
+        group (GitlabGroup): Group to serialize.
+
+    Returns:
+        dict: Credential-free group metadata.
+    """
+    return {
+        "name": group.name,
+        "fullname": group.fullname,
+        "source": group.source,
+        "flat": group.flat,
+        "subgroup": group.subgroup,
+        "id": group.group.id,
+        "visibility": group.visibility,
+        "projects": [
+            {
+                "name": project.name,
+                "fullname": project.fullname,
+                "id": project.project.id,
+                "visibility": project.visibility,
+                "ssh_url_to_repo": project.project.ssh_url_to_repo,
+                "http_url_to_repo": getattr(project.project, "http_url_to_repo", None),
+                "rows": project.rows,
+            }
+            for project in group.projects
+        ],
+        "subgroups": [group_state(subgroup) for subgroup in group.subgroups],
+    }
+
+
+def group_from_state(state: dict, server: gitlab.Gitlab, root: pathlib.Path, key: str) -> GitlabGroup:
+    """Restore a hierarchy without fetching it from GitLab.
+
+    Args:
+        state (dict): Saved group metadata.
+        server (gitlab.Gitlab): Client configured with the current credential.
+        root (pathlib.Path): Local clone root.
+        key (str): Current GitLab credential.
+
+    Returns:
+        GitlabGroup: Restored group hierarchy.
+    """
+    group = GitlabGroup.model_construct(
+        gitlab_key=key,
+        server=server,
+        root=root,
+        flat=state["flat"],
+        name=state["name"],
+        fullname=state["fullname"],
+        source=state["source"],
+        subgroup=state["subgroup"],
+        restored=True,
+        group=SimpleNamespace(id=state["id"], attributes={"visibility": state["visibility"]}),
+        projects=[],
+        subgroups=[],
+    )
+    for saved in state["projects"]:
+        project = GitlabProject.model_construct(
+            gitlab_key=key,
+            server=server,
+            root=root,
+            flat=state["flat"],
+            name=saved["name"],
+            fullname=saved["fullname"],
+            project=SimpleNamespace(
+                id=saved["id"],
+                attributes={"visibility": saved["visibility"]},
+                ssh_url_to_repo=saved["ssh_url_to_repo"],
+                http_url_to_repo=saved["http_url_to_repo"],
+            ),
+            rows=saved["rows"],
+        )
+        group.projects.append(project)
+    group.subgroups = [group_from_state(saved, server, root, key) for saved in state["subgroups"]]
+    for project in group.projects:
+        project.git = git.Repo(project.path)
+    return group
 
 
 class GitlabProject(GitlabInstance):

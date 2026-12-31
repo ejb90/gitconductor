@@ -1,20 +1,29 @@
 """Miscellaneous."""
 
+import os
 import pathlib
 import pickle
 import re
 from importlib.resources import files
+
+import gitlab as python_gitlab
 
 from gitconductor import gitlab
 
 HELP_INCLUDE_PATTERN = re.compile(r"<!--\s*include:\s*(?P<path>[^>]+?)\s*-->")
 
 
-def load_cfg(cfg: pathlib.Path | None) -> gitlab.GitlabGroup | gitlab.GitlabProject:
+def load_cfg(
+    cfg: pathlib.Path | None,
+    gitlab_key: str | None = None,
+    gitlab_options: dict | None = None,
+) -> gitlab.GitlabGroup | gitlab.GitlabProject:
     """Load Group/Project instance.
 
     Arguments:
-        cfg (pathlib.Path, None):                   Path to cfg serialised pickle, or None.
+        cfg (pathlib.Path, None): Path to saved state, or None.
+        gitlab_key (str | None): Current credential; defaults to the environment variable.
+        gitlab_options (dict | None): GitLab client settings.
 
     Returns:
         gitlab.GitlabGroup, gitlab.GitlabProject:   Returned GitLab instance.
@@ -35,8 +44,19 @@ def load_cfg(cfg: pathlib.Path | None) -> gitlab.GitlabGroup | gitlab.GitlabProj
         raise TypeError("Expected pathlib.Path or None for `cfg`.")
 
     with open(cfg, "rb") as fobj:
-        group = pickle.load(fobj)
-        group.rebuild(cfg)
+        saved = pickle.load(fobj)
+    legacy = isinstance(saved, gitlab.GitlabGroup)
+    if legacy:
+        saved = {"version": gitlab.STATE_VERSION, "api_url": saved.server.url, "group": gitlab.group_state(saved)}
+    if not isinstance(saved, dict) or saved.get("version") != gitlab.STATE_VERSION:
+        raise ValueError("Unsupported gitconductor state format.")
+
+    key = gitlab_key if gitlab_key is not None else os.environ.get("GITCONDUCTOR_GITLAB_API_KEY", "")
+    server = python_gitlab.Gitlab(saved["api_url"], private_token=key or None, **(gitlab_options or {}))
+    root = cfg.resolve().parent if saved["group"]["flat"] else cfg.resolve().parent.parent
+    group = gitlab.group_from_state(saved["group"], server, root, key)
+    if legacy:
+        group.dump(path=cfg)
 
     # Now down-select to the subgroup/project in the pwd
     grp = find_subgroup(group)
