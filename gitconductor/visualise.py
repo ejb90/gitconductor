@@ -122,6 +122,7 @@ def build_access(
     root: pathlib.Path = pathlib.Path(),
     maxdepth: int | None = None,
     colour_only: bool = False,
+    user: str | None = None,
 ) -> list[str]:
     """Iteratively build access lists.
 
@@ -134,6 +135,7 @@ def build_access(
         root (pathlib.Path):            Top level directory.
         maxdepth (int):                 Maximum recursion depth (0=PWD).
         colour_only (bool):             Only return the colour code for the access level.
+        user (str | None):              GitLab username, name, or ID to include.
 
     Returns:
         list:                           New row to print to table.
@@ -149,6 +151,15 @@ def build_access(
         rows.append(warning)
 
     if members:
+        if user is not None:
+            wanted = user.casefold()
+            members = [
+                member
+                for member in members
+                if str(member.id) == user
+                or getattr(member, "username", "").casefold() == wanted
+                or member.name.casefold() == wanted
+            ]
         members = [member for member in members if member.id not in unique_ids or explicit]
         for i, member in enumerate(members):
             rows.append(
@@ -176,6 +187,7 @@ def build_access(
                 maxdepth=maxdepth,
                 root=root,
                 colour_only=colour_only,
+                user=user,
             )
         for grp in group.subgroups:
             rows = build_access(
@@ -187,6 +199,7 @@ def build_access(
                 maxdepth=maxdepth,
                 root=root,
                 colour_only=colour_only,
+                user=user,
             )
 
     return rows
@@ -226,18 +239,19 @@ def table(group: GitlabGroup, maxdepth: int | None = None) -> None:
     console.print(table, crop=True)
 
 
-def access(group: GitlabGroup, explicit: bool = False, maxdepth: int | None = None) -> None:
+def access(group: GitlabGroup, explicit: bool = False, maxdepth: int | None = None, user: str | None = None) -> None:
     """Make an access visualisation.
 
     Args:
         group (gitlab.GitlabGroup):     GitLab group instance.
         explicit (bool):                Explicitly show all members of all groups/projects?
         maxdepth (int):                 Maximum recursion depth (0=PWD).
+        user (str | None):              GitLab username, name, or ID to include.
 
     Returns:
         None
     """
-    rows = build_access(group, explicit=explicit, maxdepth=maxdepth, root=group.path)
+    rows = build_access(group, explicit=explicit, maxdepth=maxdepth, root=group.path, user=user)
     table = rich.table.Table()
     [table.add_column(c) for c in ["Group/Project", "User", "Access Level", "Public Email", "Expiry"]]
     for row in rows:
@@ -246,17 +260,18 @@ def access(group: GitlabGroup, explicit: bool = False, maxdepth: int | None = No
     console.print(table, crop=True)
 
 
-def access_matrix(group: GitlabGroup, maxdepth: int | None = None) -> None:
+def access_matrix(group: GitlabGroup, maxdepth: int | None = None, user: str | None = None) -> None:
     """Make an access matrix visualisation.
 
     Args:
         group (gitlab.GitlabGroup):     GitLab group instance.
         maxdepth (int):                 Maximum recursion depth (0=PWD).
+        user (str | None):              GitLab username, name, or ID to include.
 
     Returns:
         None
     """
-    rows = build_access(group, explicit=True, maxdepth=maxdepth, root=group.path, colour_only=True)
+    rows = build_access(group, explicit=True, maxdepth=maxdepth, root=group.path, colour_only=True, user=user)
     warnings = [r for r in rows if r[1] == ACCESS_WARNING_USER]
     member_rows = [r for r in rows if r[1] != ACCESS_WARNING_USER]
     entries = {r[0] for r in member_rows if r[0]}

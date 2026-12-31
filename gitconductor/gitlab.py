@@ -123,6 +123,28 @@ class GitlabGroup(GitlabInstance):
     restored: bool = Field(default=False, exclude=True)
     cfg: settings.Settings | None = None
 
+    def find_group(self, path: str) -> GitlabGroup | None:
+        """Find this group or a descendant by full or relative GitLab path.
+
+        Args:
+            path (str): Full GitLab path or path relative to this group.
+
+        Returns:
+            GitlabGroup | None: Matching group, if present in the saved hierarchy.
+        """
+        wanted = path.strip("/")
+        if wanted == self.name:
+            wanted = self.fullname
+        elif wanted != self.fullname and not wanted.startswith(f"{self.fullname}/"):
+            wanted = f"{self.fullname}/{wanted}"
+
+        if wanted == self.fullname:
+            return self
+        for subgroup in self.subgroups:
+            if wanted == subgroup.fullname or wanted.startswith(f"{subgroup.fullname}/"):
+                return subgroup.find_group(wanted)
+        return None
+
     def model_post_init(self, __context: str | None = None) -> None:
         """Post-init function calls."""
         if self.restored:
