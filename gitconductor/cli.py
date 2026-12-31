@@ -2,9 +2,12 @@
 
 import os
 import pathlib
+from datetime import date
 
+import gitlab as python_gitlab
 import rich.console
 import rich.markdown
+import rich.table
 import rich.tree
 import rich_click as click
 
@@ -58,6 +61,63 @@ def cli(ctx: click.Context, gitlab_key: str, cfg: pathlib.Path, state: pathlib.P
 # This is required because the submodules need to import the main CLI group to add their own subcommands, but the main
 # CLI group also needs to import the submodules to add them as subcommands.
 from . import cli_git, cli_python  # noqa: F401,E402
+
+
+# =====================================================================================================================
+@cli.command("access-add")
+@click.option("--user", type=str, help="GitLab username or user ID to add.")
+@click.option("--group", "invited_group", type=str, help="GitLab group path or ID to invite.")
+@click.option("--ldap-group", type=str, help="LDAP group CN to link to groups in the hierarchy.")
+@click.option("--ldap-provider", type=str, help="GitLab LDAP provider ID for --ldap-group.")
+@click.option("--role", type=click.Choice(list(gitlab.ACCESS_LEVELS)), required=True, help="Access role to grant.")
+@click.option("--expires-at", type=str, help="Optional expiry date in YYYY-MM-DD format.")
+@click.option("--dry-run", is_flag=True, help="Show which access grants would be added.")
+@click.pass_context
+def access_add(
+    ctx: click.Context,
+    user: str | None,
+    invited_group: str | None,
+    ldap_group: str | None,
+    ldap_provider: str | None,
+    role: str,
+    expires_at: str | None,
+    dry_run: bool,
+) -> None:
+    """Add a GitLab user, invited group, or LDAP group recursively."""
+    if sum(value is not None for value in (user, invited_group, ldap_group)) != 1:
+        raise click.UsageError("Provide exactly one of --user, --group, or --ldap-group.")
+    if ldap_group and not ldap_provider:
+        raise click.UsageError("--ldap-group requires --ldap-provider.")
+    if ldap_provider and not ldap_group:
+        raise click.UsageError("--ldap-provider requires --ldap-group.")
+    if ldap_group and expires_at:
+        raise click.UsageError("LDAP group links do not support --expires-at.")
+    if expires_at:
+        try:
+            if date.fromisoformat(expires_at).isoformat() != expires_at:
+                raise ValueError("Date must use YYYY-MM-DD format.")
+        except ValueError as exc:
+            raise click.BadParameter("Use YYYY-MM-DD format.", param_hint="--expires-at") from exc
+
+    target = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
+    try:
+        if ldap_group:
+            if not isinstance(target, gitlab.GitlabGroup):
+                raise ValueError("LDAP group links require a group directory.")
+            rows = target.grant_ldap_group(ldap_group, ldap_provider, gitlab.ACCESS_LEVELS[role], dry_run)
+        else:
+            subject_type = "user" if user is not None else "group"
+            subject = user if user is not None else invited_group
+            rows = target.grant_access(subject_type, subject, gitlab.ACCESS_LEVELS[role], expires_at, dry_run)
+    except (ValueError, python_gitlab.exceptions.GitlabError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    table = rich.table.Table()
+    for column in ("Target", "Type", "Result"):
+        table.add_column(column)
+    for row in rows:
+        table.add_row(*row)
+    rich.console.Console().print(table)
 
 
 # =====================================================================================================================

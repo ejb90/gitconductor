@@ -25,6 +25,52 @@ from gitconductor import output, settings
 GROUP_FNAME = pathlib.Path(".gitconductor.pkl")
 STATE_VERSION = 1
 SCP_URL_PATTERN = re.compile(r"^(?:(?P<user>[^@/:]+)@)?(?P<host>[^:/]+):(?P<path>.+)$")
+ACCESS_LEVELS = {"guest": 10, "reporter": 20, "developer": 30, "maintainer": 40, "owner": 50}
+
+
+def _grant_resource(
+    resource: gitlab.v4.objects.Group | gitlab.v4.objects.Project,
+    subject_type: str,
+    subject_id: int,
+    access_level: int,
+    expires_at: str | None,
+    dry_run: bool,
+) -> str:
+    """Add direct access to one GitLab group or project resource.
+
+    Args:
+        resource (gitlab.v4.objects.Group | gitlab.v4.objects.Project): Fetched group or project.
+        subject_type (str): ``user`` or ``group``.
+        subject_id (int): GitLab user or group ID.
+        access_level (int): GitLab role level.
+        expires_at (str | None): Optional membership expiry date.
+        dry_run (bool): Report intended changes without sending writes.
+
+    Returns:
+        str: Whether access already exists or would be added.
+    """
+    if subject_type == "user":
+        try:
+            resource.members.get(subject_id)
+        except gitlab.exceptions.GitlabGetError as exc:
+            if exc.response_code != 404:
+                raise
+        else:
+            return "Already direct member"
+
+        if not dry_run:
+            data = {"user_id": subject_id, "access_level": access_level}
+            if expires_at:
+                data["expires_at"] = expires_at
+            resource.members.create(data)
+    else:
+        shared = getattr(resource, "shared_with_groups", []) or []
+        if any(int(group["group_id"]) == subject_id for group in shared):
+            return "Already shared"
+        if not dry_run:
+            resource.share(subject_id, access_level, expires_at=expires_at)
+
+    return "Would add" if dry_run else "Added"
 
 
 def parse_gitlab_remote(remote: str) -> tuple[str, str]:
@@ -92,6 +138,30 @@ class GitlabInstance(BaseModel):
     flat: bool = False
     cfg: settings.Settings | None = None
 
+    def resolve_access_subject(self, subject_type: str, subject: str) -> int:
+        """Resolve a GitLab username, user ID, group path, or group ID.
+
+        Args:
+            subject_type (str): ``user`` or ``group``.
+            subject (str): User or group identifier.
+
+        Returns:
+            int: GitLab subject ID.
+        """
+        if subject_type not in {"group", "user"}:
+            raise ValueError(f'Unsupported access subject type "{subject_type}".')
+        if subject_type == "group":
+            group = self.server.groups.get(int(subject) if subject.isdecimal() else subject)
+            return group.id
+        if subject.isdecimal():
+            return self.server.users.get(int(subject)).id
+
+        matches = self.server.users.list(username=subject, get_all=True)
+        exact = [user for user in matches if user.username.casefold() == subject.casefold()]
+        if len(exact) != 1:
+            raise ValueError(f'GitLab user "{subject}" was not found.')
+        return exact[0].id
+
     @property
     def toplevel_dir(self) -> pathlib.Path:
         """What is the top level work directory?
@@ -122,6 +192,107 @@ class GitlabGroup(GitlabInstance):
     subgroup: bool = False
     restored: bool = Field(default=False, exclude=True)
     cfg: settings.Settings | None = None
+
+    def grant_ldap_group(
+        self,
+        cn: str,
+        provider: str,
+        access_level: int,
+        dry_run: bool = False,
+    ) -> list[tuple[str, str, str]]:
+        """Link an LDAP group to this group and each descendant group.
+
+        Projects inherit access from their containing GitLab group.
+
+        Args:
+            cn (str): LDAP group common name.
+            provider (str): GitLab LDAP provider ID.
+            access_level (int): GitLab role level.
+            dry_run (bool): Report intended links without sending writes.
+
+        Returns:
+            list[tuple[str, str, str]]: Results for groups and inherited project access.
+        """
+        resource = self.server.groups.get(self.group.id)
+        links = resource.ldap_group_links.list(get_all=True)
+        if any(link.cn == cn and link.provider == provider for link in links):
+            status = "Already linked"
+        elif dry_run:
+            status = "Would link"
+        else:
+            resource.ldap_group_links.create({"cn": cn, "provider": provider, "group_access": access_level})
+            status = "Linked"
+
+        rows = [(self.fullname, "Group", status)]
+        rows.extend((project.fullname, "Project", "Inherited from group") for project in self.projects)
+        for subgroup in self.subgroups:
+            rows.extend(subgroup.grant_ldap_group(cn, provider, access_level, dry_run))
+        return rows
+
+    def grant_access(
+        self,
+        subject_type: str,
+        subject: str,
+        access_level: int,
+        expires_at: str | None = None,
+        dry_run: bool = False,
+    ) -> list[tuple[str, str, str]]:
+        """Add a user or invited group to this group and every descendant.
+
+        Args:
+            subject_type (str): ``user`` or ``group``.
+            subject (str): GitLab username, user ID, group path, or group ID.
+            access_level (int): GitLab role level.
+            expires_at (str | None): Optional expiry date.
+            dry_run (bool): Report intended changes without sending writes.
+
+        Returns:
+            list[tuple[str, str, str]]: Target path, target type, and result for each item.
+        """
+        subject_id = self.resolve_access_subject(subject_type, subject)
+        if subject_type == "group" and self._contains_group(subject_id):
+            raise ValueError("A group cannot be invited into its own hierarchy.")
+        return self._grant_access(subject_type, subject_id, access_level, expires_at, dry_run)
+
+    def _contains_group(self, group_id: int) -> bool:
+        """Check whether a group ID belongs to this hierarchy.
+
+        Args:
+            group_id (int): GitLab group ID to check.
+
+        Returns:
+            bool: Whether the group is this group or a descendant.
+        """
+        return self.group.id == group_id or any(subgroup._contains_group(group_id) for subgroup in self.subgroups)
+
+    def _grant_access(
+        self,
+        subject_type: str,
+        subject_id: int,
+        access_level: int,
+        expires_at: str | None,
+        dry_run: bool,
+    ) -> list[tuple[str, str, str]]:
+        """Walk the saved hierarchy using an already resolved subject ID.
+
+        Args:
+            subject_type (str): ``user`` or ``group``.
+            subject_id (int): GitLab user or group ID.
+            access_level (int): GitLab role level.
+            expires_at (str | None): Optional expiry date.
+            dry_run (bool): Report intended changes without sending writes.
+
+        Returns:
+            list[tuple[str, str, str]]: Access results for this group and descendants.
+        """
+        resource = self.server.groups.get(self.group.id)
+        status = _grant_resource(resource, subject_type, subject_id, access_level, expires_at, dry_run)
+        rows = [(self.fullname, "Group", status)]
+        for project in self.projects:
+            rows.append(project._grant_access(subject_type, subject_id, access_level, expires_at, dry_run))
+        for subgroup in self.subgroups:
+            rows.extend(subgroup._grant_access(subject_type, subject_id, access_level, expires_at, dry_run))
+        return rows
 
     def find_group(self, path: str) -> GitlabGroup | None:
         """Find this group or a descendant by full or relative GitLab path.
@@ -410,6 +581,53 @@ class GitlabProject(GitlabInstance):
     rows: list = Field(default_factory=list)
     _path: pathlib.Path = pathlib.Path()
     fullname: str = ""
+
+    def grant_access(
+        self,
+        subject_type: str,
+        subject: str,
+        access_level: int,
+        expires_at: str | None = None,
+        dry_run: bool = False,
+    ) -> list[tuple[str, str, str]]:
+        """Add a user or invited group directly to this project.
+
+        Args:
+            subject_type (str): ``user`` or ``group``.
+            subject (str): GitLab username, user ID, group path, or group ID.
+            access_level (int): GitLab role level.
+            expires_at (str | None): Optional expiry date.
+            dry_run (bool): Report intended changes without sending writes.
+
+        Returns:
+            list[tuple[str, str, str]]: One access result for this project.
+        """
+        subject_id = self.resolve_access_subject(subject_type, subject)
+        return [self._grant_access(subject_type, subject_id, access_level, expires_at, dry_run)]
+
+    def _grant_access(
+        self,
+        subject_type: str,
+        subject_id: int,
+        access_level: int,
+        expires_at: str | None,
+        dry_run: bool,
+    ) -> tuple[str, str, str]:
+        """Grant access to this project using a resolved subject ID.
+
+        Args:
+            subject_type (str): ``user`` or ``group``.
+            subject_id (int): GitLab user or group ID.
+            access_level (int): GitLab role level.
+            expires_at (str | None): Optional expiry date.
+            dry_run (bool): Report intended changes without sending writes.
+
+        Returns:
+            tuple[str, str, str]: Target path, target type, and result.
+        """
+        resource = self.server.projects.get(self.project.id)
+        status = _grant_resource(resource, subject_type, subject_id, access_level, expires_at, dry_run)
+        return self.fullname, "Project", status
 
     def model_post_init(self, __context: str | None = None) -> None:
         """Post-init function calls."""
