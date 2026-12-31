@@ -55,6 +55,8 @@ gitconductor status
 gitconductor viz tree
 ```
 
+Use `gitconductor viz access --user USERNAME` to show one person's access, or `gitconductor viz access --group GROUP/PATH` to limit the view to a nested group. The filters also work with `--matrix`.
+
 Run commands from a subgroup or project directory to narrow the recursive scope.
 Use `gitconductor clone --resume <url>` to reuse an existing matching hierarchy.
 

@@ -62,6 +62,18 @@ Show access as a matrix of users against groups and projects:
 
    gitconductor viz access --matrix
 
+Filter by GitLab username, display name, or user ID, and limit the hierarchy to a
+GitLab group path:
+
+.. code-block:: bash
+
+   gitconductor viz access --user ellis
+   gitconductor viz access --group my-group/models
+   gitconductor viz access --user ellis --group models --matrix
+
+``--group`` accepts a full GitLab path or a path relative to the current group.
+Both filters also work with ``--explicit`` and ``--matrix``.
+
 Limit access traversal depth:
 
 .. code-block:: bash

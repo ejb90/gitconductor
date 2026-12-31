@@ -65,8 +65,8 @@ def local_gitlab(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     """Serve GitLab hierarchy data and Git remotes entirely from local fixtures."""
     source_root = tmp_path_factory.mktemp("gitlab-remotes")
     members = [
-        SimpleNamespace(id=1, name="Ellis", access_level=50, public_email="", expires_at=None),
-        SimpleNamespace(id=2, name="mobot", access_level=30, public_email="", expires_at=None),
+        SimpleNamespace(id=1, username="ellis", name="Ellis", access_level=50, public_email="", expires_at=None),
+        SimpleNamespace(id=2, username="mobot", name="mobot", access_level=30, public_email="", expires_at=None),
     ]
     projects = []
     for identifier, full_path in enumerate((*PROJECTS, "access"), start=1):

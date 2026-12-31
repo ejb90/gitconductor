@@ -456,6 +456,68 @@ def test_viz(
 
 
 @pytest.mark.repo_path
+@pytest.mark.parametrize("matrix", [False, True])
+def test_access_filters_user_and_group(matrix: bool) -> None:
+    """Show only the selected user's access within a nested group."""
+    command = ["viz", "access", "--user", "ellis", "--group", "models"]
+    if matrix:
+        command.append("--matrix")
+
+    result = CliRunner().invoke(gitconductor.cli.cli, command)
+
+    assert result.exit_code == 0
+    assert "Ellis" in result.output
+    assert "mobot" not in result.output
+    assert "models" in result.output
+    assert "ejb90-project" not in result.output
+
+
+@pytest.mark.repo_path
+def test_access_filter_by_user_id_and_full_group_path() -> None:
+    """Accept stable user IDs and full GitLab group paths."""
+    result = CliRunner().invoke(
+        gitconductor.cli.cli,
+        ["viz", "access", "--user", "1", "--group", "ejb90-group/models/subgroup-1", "--explicit"],
+    )
+
+    assert result.exit_code == 0
+    assert "Ellis" in result.output
+    assert "mobot" not in result.output
+    assert "subgroup-1" in result.output
+    assert "model-a" not in result.output
+
+
+@pytest.mark.repo_path
+def test_access_filter_rejects_missing_group() -> None:
+    """Report an unknown group path instead of silently showing another scope."""
+    result = CliRunner().invoke(gitconductor.cli.cli, ["viz", "access", "--group", "missing"])
+
+    assert result.exit_code == 1
+    assert 'Group "missing" is not in this hierarchy.' in result.output
+
+
+@pytest.mark.repo_path
+def test_access_group_filter_from_subgroup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Resolve a group path relative to the current subgroup."""
+    monkeypatch.chdir("models")
+    result = CliRunner().invoke(gitconductor.cli.cli, ["viz", "access", "--group", "subgroup-1"])
+
+    assert result.exit_code == 0
+    assert "subgroup-1" in result.output
+    assert "model-a" not in result.output
+
+
+@pytest.mark.repo_path
+def test_access_group_filter_rejects_project_directory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Reject a group selector when the current scope is one project."""
+    monkeypatch.chdir("ejb90-project")
+    result = CliRunner().invoke(gitconductor.cli.cli, ["viz", "access", "--group", "models"])
+
+    assert result.exit_code == 1
+    assert "--group requires a group directory." in result.output
+
+
+@pytest.mark.repo_path
 def test_status() -> None:
     """Test status."""
     runner = CliRunner()

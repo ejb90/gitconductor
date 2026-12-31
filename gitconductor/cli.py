@@ -8,7 +8,7 @@ import rich.markdown
 import rich.tree
 import rich_click as click
 
-from gitconductor import misc, output, settings, visualise
+from gitconductor import gitlab, misc, output, settings, visualise
 
 click.rich_click.TEXT_MARKUP = "markdown"
 click.rich_click.MARKDOWN_SYNTAX = "commonmark"
@@ -101,14 +101,30 @@ def table(ctx: click.Context, maxdepth: int | None) -> None:
     help="Show a 2D matrix of each user and each group.",
 )
 @click.option("--maxdepth", type=int, default=None, help="Maximum recursion depth to traverse for output.")
-def access(ctx: click.Context, explicit: bool, maxdepth: int | None, matrix: bool = False) -> None:
+@click.option("--user", type=str, default=None, help="Show access for a GitLab username, display name, or user ID.")
+@click.option("--group", "group_path", type=str, default=None, help="Limit output to a GitLab group path.")
+def access(
+    ctx: click.Context,
+    explicit: bool,
+    maxdepth: int | None,
+    matrix: bool = False,
+    user: str | None = None,
+    group_path: str | None = None,
+) -> None:
     """Visualise access recursively."""
     group = misc.load_cfg(ctx.obj["state"], gitlab_key=ctx.obj["key"], gitlab_options=ctx.obj["cfg"].gitlab)
+    if group_path:
+        if not isinstance(group, gitlab.GitlabGroup):
+            raise click.ClickException("--group requires a group directory.")
+        selected = group.find_group(group_path)
+        if selected is None:
+            raise click.ClickException(f'Group "{group_path}" is not in this hierarchy.')
+        group = selected
 
     if matrix:
-        visualise.access_matrix(group, maxdepth=maxdepth)
+        visualise.access_matrix(group, maxdepth=maxdepth, user=user)
     else:
-        visualise.access(group, explicit=explicit, maxdepth=maxdepth)
+        visualise.access(group, explicit=explicit, maxdepth=maxdepth, user=user)
 
 
 # =====================================================================================================================
