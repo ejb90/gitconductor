@@ -5,6 +5,8 @@ The git commands operate recursively on the saved GitLab hierarchy. Run them
 from the cloned top-level group, a subgroup, or an individual project directory
 to narrow the scope.
 
+Output examples on this page use fictional repositories.
+
 Clone
 -----
 
@@ -113,6 +115,17 @@ Fetch ``origin`` in each project without changing working trees:
 
    gitconductor fetch
 
+Example output:
+
+.. code-block:: text
+
+   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┓
+   ┃ Repository                ┃ Remote                                               ┃ Result  ┃
+   ┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━┩
+   │ northstar/api             │ git@gitlab.example.com:northstar/api.git             │ Fetched │
+   │ northstar/services/worker │ git@gitlab.example.com:northstar/services/worker.git │ Fetched │
+   └───────────────────────────┴──────────────────────────────────────────────────────┴─────────┘
+
 Pull
 ----
 
@@ -125,6 +138,17 @@ the command exits with an error if any pull fails:
 
    gitconductor pull
 
+Example output:
+
+.. code-block:: text
+
+   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
+   ┃ Repository                ┃ Branch ┃ Result              ┃
+   ┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
+   │ northstar/api             │ main   │ Already up to date. │
+   │ northstar/services/worker │ main   │ Already up to date. │
+   └───────────────────────────┴────────┴─────────────────────┘
+
 Diff
 ----
 
@@ -136,6 +160,21 @@ are not included:
    gitconductor diff
    gitconductor diff --cached
 
+Example output from ``gitconductor diff`` in a project directory:
+
+.. code-block:: text
+
+   ┏━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+   ┃ Repository    ┃ Diff                               ┃
+   ┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+   │ northstar/api │ diff --git a/README.md b/README.md │
+   │               │ --- a/README.md                    │
+   │               │ +++ b/README.md                    │
+   │               │ @@ -1 +1 @@                        │
+   │               │ -Old description                   │
+   │               │ +Updated description               │
+   └───────────────┴────────────────────────────────────┘
+
 Log
 ---
 
@@ -145,3 +184,16 @@ different limit:
 .. code-block:: bash
 
    gitconductor log -n 10
+
+Example output from ``gitconductor log -n 2``:
+
+.. code-block:: text
+
+   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+   ┃ Repository                ┃ Recent commits              ┃
+   ┡━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+   │ northstar/api             │ a1b2c3d Update API examples │
+   │                           │ e4f5a6b Add health endpoint │
+   │ northstar/services/worker │ 1a2b3c4 Tune worker retries │
+   │                           │ 5d6e7f8 Add queue metrics   │
+   └───────────────────────────┴─────────────────────────────┘
