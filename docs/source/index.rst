@@ -21,6 +21,7 @@ Start here if you are using the command line:
 
    configuration
    git_cli
+   access_cli
    visualisation
    python_cli
 

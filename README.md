@@ -17,6 +17,7 @@ Full documentation: [gitconductor.readthedocs.io](https://gitconductor.readthedo
 * Recursive group traversal across nested GitLab groups
 * Git operations across many projects, such as clone, branch, checkout, add, commit, status, and push
 * Hierarchy and access visualisation with Rich tables and trees
+* Recursive GitLab user memberships and group invitations
 * Python package helpers for requirements, installation, and wheel building
 * CLI and Python API entry points
 
@@ -57,6 +58,10 @@ gitconductor viz tree
 
 Use `gitconductor viz access --user USERNAME` to show one person's access, or `gitconductor viz access --group GROUP/PATH` to limit the view to a nested group. The filters also work with `--matrix`.
 
+Use `gitconductor access-add --user USERNAME --role developer` or `gitconductor access-add --group GROUP/PATH --role reporter` to grant access recursively. Add `--dry-run` to preview targets first.
+
+For GitLab instances with LDAP, `gitconductor access-add --ldap-group UNIX_GROUP --ldap-provider PROVIDER --role developer` links a Unix/LDAP group to the current group and its subgroups. Projects inherit this access.
+
 Run commands from a subgroup or project directory to narrow the recursive scope.
 Use `gitconductor clone --resume <url>` to reuse an existing matching hierarchy.
 
@@ -66,6 +71,7 @@ See the full documentation for:
 
 * [Configuration](https://gitconductor.readthedocs.io/en/latest/configuration.html)
 * [Git CLI commands](https://gitconductor.readthedocs.io/en/latest/git_cli.html)
+* [Access CLI commands](https://gitconductor.readthedocs.io/en/latest/access_cli.html)
 * [Visualisation](https://gitconductor.readthedocs.io/en/latest/visualisation.html)
 * [Python package commands](https://gitconductor.readthedocs.io/en/latest/python_cli.html)
 * [Python API](https://gitconductor.readthedocs.io/en/latest/modules.html)
