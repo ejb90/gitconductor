@@ -33,6 +33,17 @@ exists. Resume into an existing hierarchy and clone only missing projects:
 
    gitconductor clone --resume https://gitlab.com/ejb90-group
 
+Initialize and update nested Git submodules in each project, including when
+resuming a clone:
+
+.. code-block:: bash
+
+   gitconductor clone --recurse-submodules https://gitlab.com/ejb90-group
+   gitconductor clone --resume --recurse-submodules https://gitlab.com/ejb90-group
+
+The flag affects submodule checkout only. Other recursive commands still act on
+the GitLab projects in the saved hierarchy.
+
 Branch
 ------
 

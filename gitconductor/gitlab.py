@@ -707,11 +707,12 @@ class GitlabProject(GitlabInstance):
         else:
             raise Exception(f'Command "{command}" not recognised.')
 
-    def clone(self, resume: bool = False) -> None:
+    def clone(self, resume: bool = False, recurse_submodules: bool = False) -> None:
         """Clone a repository.
 
         Args:
             resume (bool): Reuse an existing matching repository when present.
+            recurse_submodules (bool): Initialize and update nested submodules.
 
         Returns:
             None
@@ -720,6 +721,8 @@ class GitlabProject(GitlabInstance):
             self.git = self.validate_existing_clone()
         else:
             self.git = git.Repo.clone_from(self.project.ssh_url_to_repo, self.path, progress=output.CloneProgress())
+        if recurse_submodules:
+            self.git.git.submodule("update", "--init", "--recursive")
         self.name = pathlib.Path(self.git.working_tree_dir).name
 
         self.rows.append(
